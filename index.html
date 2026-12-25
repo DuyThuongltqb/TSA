@@ -461,6 +461,7 @@
       <div id="sectionBreakdown" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-slate-100"></div>
       <div id="typeBreakdown" class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3"></div>
       <div id="violationReportBox" class="hidden mt-3 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1"></div>
+      <div id="studentSyncStatus" class="hidden mt-3 p-3 rounded-lg border text-xs font-semibold flex flex-wrap items-center justify-between gap-2"></div>
       <div id="adminExportBar" class="no-print flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-100">
         <div class="flex flex-wrap gap-2">
           <button id="exportCsvBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100">
@@ -768,6 +769,8 @@
   <script>
     const STORAGE_KEY = "tsa_mock_exam_v3";
     const LIBRARY_KEY = "tsa_exam_library_v2";
+    // Dán URL Web App Apps Script (https://script.google.com/macros/s/.../exec) vào đây để tự động thu bài cho tất cả thí sinh:
+    const DEFAULT_WEBHOOK_URL = "";
 
     const DEFAULT_EXAM = {
           "title": "Đề minh họa Tư duy TSA (Bản mẫu nâng cấp)",
@@ -1060,7 +1063,8 @@
         violationLog: [],
         teacherPin: "1962",
         shuffleEnabled: false,
-        webhookUrl: "",
+        webhookUrl: (new URLSearchParams(window.location.search).get("webhook") || DEFAULT_WEBHOOK_URL || "").trim(),
+        webhookSent: false,
         fontScale: 1, // 0=sm, 1=normal, 2=lg, 3=xl
         sepiaTheme: false,
         soundEnabled: true,
@@ -2216,6 +2220,7 @@
       renderAll();
       window.scrollTo({ top: 0, behavior: "smooth" });
       showToast("Đã nộp bài và chấm điểm.");
+      submitToGoogleSheets(state.leftSec === 0 ? "Hết giờ tự nộp" : "Nộp bình thường");
     }
 
     function resetExam() {
@@ -3015,6 +3020,7 @@ Lời giải: F = BIl = 0,1 * 4 * 0,5 = 0,2 N.`;
       clearInterval(timerInterval);
       saveState();
       renderAll();
+      submitToGoogleSheets("Bị thoát do vi phạm");
 
       const score = computeCurrentScoreSummary();
       els.kickedReasonText.textContent = `Thí sinh ${state.candidateName} (${state.candidateId}) đã bị buộc thoát khỏi bài thi lúc ${nowStr} do: ${reason}. Bài làm đã được tự động khóa và chấm điểm.`;
@@ -3312,26 +3318,79 @@ Lời giải: F = BIl = 0,1 * 4 * 0,5 = 0,2 N.`;
       window.print();
     });
 
-    els.sendWebhookBtn.addEventListener("click", async () => {
-      if (!state.webhookUrl) return;
+    function buildDetailedSheetsPayload(statusLabel) {
       const score = computeCurrentScoreSummary();
-      els.webhookStatus.textContent = "Đang gửi...";
+      const bySec = { math: 0, reading: 0, science: 0 };
+      let perfectCount = 0;
+      exam.questions.forEach((q) => {
+        const g = gradeQuestion(q);
+        if (g.status === "correct") perfectCount++;
+        if (bySec[q.section] !== undefined) bySec[q.section] += g.earned;
+      });
+      const usedSec = Math.max(0, (exam.durationMinutes || 150) * 60 - state.leftSec);
+      const logs = Array.isArray(state.violationLog)
+        ? state.violationLog.map((x) => `[${x.time}] ${x.reason}`).join(" | ")
+        : "";
+      return {
+        thoiDiemNop: new Date().toLocaleString("vi-VN"),
+        hoTen: state.candidateName || "",
+        sbd: state.candidateId || "",
+        tenDe: exam.title || "Đề TSA",
+        diemTong: Number(score.earned.toFixed(2)),
+        diem: Number(score.earned.toFixed(2)),
+        diemToan: Number(bySec.math.toFixed(2)),
+        diemDoc: Number(bySec.reading.toFixed(2)),
+        diemKhoaHoc: Number(bySec.science.toFixed(2)),
+        soCauDung: `${perfectCount}/${exam.questions.length}`,
+        thoiGianLam: formatTime(usedSec),
+        viPham: state.violations || 0,
+        trangThai: statusLabel || (state.kickedOut ? "Bị thoát do vi phạm" : "Nộp bình thường"),
+        nhatKyViPham: logs
+      };
+    }
+
+    async function submitToGoogleSheets(statusLabel, isManualRetry) {
+      const url = (state.webhookUrl || DEFAULT_WEBHOOK_URL || "").trim();
+      const syncBox = document.getElementById("studentSyncStatus");
+      if (!url || !url.startsWith("https://")) {
+        if (syncBox) syncBox.classList.add("hidden");
+        return;
+      }
+      if (state.webhookSent && !isManualRetry) return;
+      if (els.webhookStatus) els.webhookStatus.textContent = "Đang gửi về Google Sheets...";
+      if (syncBox) {
+        syncBox.className = "mt-3 p-3 rounded-lg border border-blue-200 bg-blue-50 text-blue-800 text-xs font-semibold flex flex-wrap items-center justify-between gap-2";
+        syncBox.textContent = "⏳ Đang tự động gửi bài làm về bảng thu bài Google Sheets...";
+      }
       try {
-        await fetch(state.webhookUrl, {
+        const payload = buildDetailedSheetsPayload(statusLabel);
+        await fetch(url, {
           method: "POST",
           mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            hoTen: state.candidateName || "",
-            sbd: state.candidateId || "",
-            viPham: state.violations || 0,
-            diem: score.earned
-          })
+          keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
         });
-        els.webhookStatus.textContent = "✓ Đã gửi dữ liệu";
+        state.webhookSent = true;
+        saveState();
+        if (els.webhookStatus) els.webhookStatus.textContent = "✓ Đã gửi dữ liệu về Google Sheets";
+        if (syncBox) {
+          syncBox.className = "mt-3 p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold flex flex-wrap items-center justify-between gap-2";
+          syncBox.innerHTML = '<span>✓ Bài làm đã được tự động gửi thành công về hệ thống thu bài Google Sheets.</span>';
+        }
       } catch (e) {
-        els.webhookStatus.textContent = "Lỗi gửi dữ liệu";
+        if (els.webhookStatus) els.webhookStatus.textContent = "Lỗi gửi dữ liệu — vui lòng thử lại";
+        if (syncBox) {
+          syncBox.className = "mt-3 p-3 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold flex flex-wrap items-center justify-between gap-2";
+          syncBox.innerHTML = '<span>⚠ Chưa gửi được về Google Sheets (lỗi mạng).</span><button type="button" id="retrySyncSheetsBtn" class="px-2.5 py-1 rounded bg-amber-600 text-white hover:bg-amber-700">Gửi lại</button>';
+          const retryBtn = document.getElementById("retrySyncSheetsBtn");
+          if (retryBtn) retryBtn.addEventListener("click", () => submitToGoogleSheets(statusLabel, true));
+        }
       }
+    }
+
+    els.sendWebhookBtn.addEventListener("click", () => {
+      submitToGoogleSheets(state.kickedOut ? "Bị thoát do vi phạm" : "Gửi thủ công", true);
     });
 
     // Mini Calculator
@@ -3602,6 +3661,15 @@ Lời giải: F = BIl = 0,1 * 4 * 0,5 = 0,2 N.`;
 
     // Init
     loadState();
+    const urlWebhook = new URLSearchParams(window.location.search).get("webhook");
+    if (urlWebhook && urlWebhook.trim().startsWith("https://")) {
+      state.webhookUrl = urlWebhook.trim();
+    } else if (!state.webhookUrl && DEFAULT_WEBHOOK_URL) {
+      state.webhookUrl = DEFAULT_WEBHOOK_URL;
+    }
+    if (els.startWebhookInput && state.webhookUrl) {
+      els.startWebhookInput.value = state.webhookUrl;
+    }
     state.proctorEnabled = true;
     applyUxPrefs();
     renderAll();

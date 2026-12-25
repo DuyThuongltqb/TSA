@@ -1,0 +1,86 @@
+[
+  {
+    "id": "de_01",
+    "title": "Đề TSA số 01 – Chuẩn cấu trúc HUST (Mức 100%)",
+    "file": "exams/tsa_de_01.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_02",
+    "title": "Đề TSA số 02 – Nâng cao Toán học (Mức 120%)",
+    "file": "exams/tsa_de_02.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_03",
+    "title": "Đề TSA số 03 – Nâng cao +5% (Mức 125%)",
+    "file": "exams/tsa_de_03.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_04",
+    "title": "Đề TSA số 04 – Nâng cao +5% (Mức 131%)",
+    "file": "exams/tsa_de_04.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_05",
+    "title": "Đề TSA số 05 – Nâng cao +5% (Mức 138%)",
+    "file": "exams/tsa_de_05.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_06",
+    "title": "Đề TSA số 06 – Nâng cao +5% (Mức 145%)",
+    "file": "exams/tsa_de_06.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_07",
+    "title": "Đề TSA số 07 – Nâng cao +5% (Mức 152%)",
+    "file": "exams/tsa_de_07.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_08",
+    "title": "Đề TSA số 08 – Nâng cao +5% (Mức 160%)",
+    "file": "exams/tsa_de_08.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_09",
+    "title": "Đề TSA số 09 – Nâng cao +5% (Mức 168%)",
+    "file": "exams/tsa_de_09.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_10",
+    "title": "Đề TSA số 10 – Nâng cao +5% (Mức 176%)",
+    "file": "exams/tsa_de_10.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_11",
+    "title": "Đề TSA số 11 – Nâng cao +5% (Mức 185%)",
+    "file": "exams/tsa_de_11.json",
+    "questions": 100,
+    "durationMinutes": 150
+  },
+  {
+    "id": "de_12",
+    "title": "Đề TSA số 12 – Đỉnh cao phân hóa Elite (Mức 194%)",
+    "file": "exams/tsa_de_12.json",
+    "questions": 100,
+    "durationMinutes": 150
+  }
+]
